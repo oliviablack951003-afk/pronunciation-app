@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>English Practice Tool</title>
+
+  <!-- PWA manifest -->
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Theme colour (browser chrome on Android; ignored on iOS but harmless) -->
+  <meta name="theme-color" content="#4f46e5">
+
+  <!-- iOS "Add to Home Screen" support -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="English Practice">
+  <link rel="apple-touch-icon" href="icon.svg">
+
+  <!-- Prevent phone-number auto-linking -->
+  <meta name="format-detection" content="telephone=no">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="notice-bar" id="noticeBar">
+    <p>Tip: Microphone &amp; feedback require a local server in Chrome. Use Firefox, or run
+      <code>python -m http.server 8080</code> and open <code>http://localhost:8080</code>.</p>
+    <button class="notice-close" id="noticeDismiss" aria-label="Dismiss">✕</button>
+  </div>
+
+  <main class="container">
+    <header class="app-header">
+      <h1>English Practice Tool</h1>
+      <p class="tagline">Pronunciation coaching · Hedging practice · Weekly progress review</p>
+    </header>
+
+    <!-- Tab bar -->
+    <div class="tab-bar" role="tablist">
+      <button class="tab-btn active" data-tab="lookup"   role="tab" aria-selected="true">🔍 Word Lookup</button>
+      <button class="tab-btn"        data-tab="hedging"  role="tab" aria-selected="false">💬 Hedging</button>
+      <button class="tab-btn"        data-tab="progress" role="tab" aria-selected="false">📊 My Progress</button>
+    </div>
+
+    <!-- ══════════════ TAB: WORD LOOKUP ══════════════ -->
+    <div id="tab-lookup" class="tab-panel">
+
+      <section class="search-section">
+        <div class="search-row">
+          <input id="wordInput" type="text" class="word-input"
+                 placeholder="e.g. pronunciation" autocomplete="off" spellcheck="false" autofocus>
+          <button id="lookupBtn" class="btn btn-primary">Look up</button>
+        </div>
+        <p class="error-msg" id="errorMsg" hidden></p>
+        <p class="sr-note" id="srNote" hidden>
+          ℹ️ Pronunciation feedback uses Speech Recognition — works best in Chrome or Edge.
+        </p>
+      </section>
+
+      <div id="resultArea" hidden>
+
+        <!-- Phonetics -->
+        <div class="card">
+          <div class="word-row">
+            <span class="word-display" id="wordDisplay"></span>
+            <span class="pos-tag" id="posTag"></span>
+          </div>
+          <div class="ipa-block" id="ipaBlock"></div>
+        </div>
+
+        <!-- Native audio -->
+        <div class="card">
+          <h2 class="card-title">Native Speaker</h2>
+          <div class="controls-row">
+            <button id="playNativeBtn" class="btn btn-play" disabled>&#9654; Play</button>
+            <span class="audio-hint" id="noAudioHint" hidden>No audio available for this word</span>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="nativeCanvas" class="wave-canvas"></canvas>
+            <p class="canvas-hint" id="nativeHint">Play to see waveform</p>
+          </div>
+        </div>
+
+        <!-- Your recording -->
+        <div class="card">
+          <h2 class="card-title">Your Recording</h2>
+          <div class="controls-row">
+            <button id="recordBtn" class="btn btn-record">&#9210; Record</button>
+            <button id="stopBtn" class="btn btn-stop" disabled>&#9209; Stop</button>
+            <button id="playUserBtn" class="btn btn-play" disabled>&#9654; Play mine</button>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="userCanvas" class="wave-canvas"></canvas>
+            <p class="canvas-hint" id="userHint">Record yourself to see your waveform</p>
+          </div>
+        </div>
+
+        <!-- Pronunciation feedback (shown after recording) -->
+        <div class="card feedback-card" id="wordFeedback" hidden></div>
+
+        <!-- Waveform comparison -->
+        <div class="card" id="compareCard" hidden>
+          <h2 class="card-title">Waveform Comparison</h2>
+          <div class="compare-grid">
+            <div>
+              <p class="compare-label native-lbl">Native</p>
+              <div class="canvas-wrap"><canvas id="cmpNativeCanvas" class="wave-canvas"></canvas></div>
+            </div>
+            <div>
+              <p class="compare-label you-lbl">You</p>
+              <div class="canvas-wrap"><canvas id="cmpUserCanvas" class="wave-canvas"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Definitions -->
+        <div class="card">
+          <details>
+            <summary class="defs-summary">Definitions</summary>
+            <div id="defsBody"></div>
+          </details>
+        </div>
+
+      </div><!-- /resultArea -->
+    </div><!-- /tab-lookup -->
+
+
+    <!-- ══════════════ TAB: HEDGING ══════════════ -->
+    <div id="tab-hedging" class="tab-panel" hidden>
+
+      <div class="card hedge-intro-card">
+        <h2 class="hedge-intro-title">What is hedging?</h2>
+        <p class="hedge-intro-text">
+          <strong>Hedging</strong> means using careful, softened language to show uncertainty, be polite,
+          or avoid sounding too direct. Native speakers constantly adjust their register — this tool shows you how.
+        </p>
+        <div class="register-legend">
+          <span class="reg-chip informal-chip">Informal</span> friends &amp; close colleagues &nbsp;·&nbsp;
+          <span class="reg-chip semi-chip">Semi-formal</span> colleagues &amp; managers &nbsp;·&nbsp;
+          <span class="reg-chip formal-chip">Formal</span> clients, professors &amp; officials
+        </div>
+      </div>
+
+      <!-- Situation navigator -->
+      <div class="card sit-nav-card">
+        <div class="sit-nav-row">
+          <button id="prevSit" class="btn btn-nav">&#8592; Prev</button>
+          <span id="sitCounter" class="sit-counter"></span>
+          <button id="nextSit" class="btn btn-nav">Next &#8594;</button>
+        </div>
+        <div class="situation-box">
+          <span class="sit-context-tag" id="sitContextTag"></span>
+          <p class="sit-scenario" id="sitScenario"></p>
+        </div>
+      </div>
+
+      <!-- Register cards (JS-rendered) -->
+      <div class="register-grid" id="registerGrid"></div>
+
+      <!-- Practice recording -->
+      <div class="card practice-card">
+        <h2 class="card-title">🎙 Practise a phrase</h2>
+        <div id="selectedPhraseDisplay" hidden></div>
+        <p class="practice-hint" id="practiceHint">Click <strong>📌 Practice this</strong> on a phrase above, then record yourself.</p>
+        <div class="controls-row">
+          <button id="hRecordBtn" class="btn btn-record">&#9210; Record</button>
+          <button id="hStopBtn"   class="btn btn-stop"   disabled>&#9209; Stop</button>
+          <button id="hPlayBtn"   class="btn btn-play"   disabled>&#9654; Play back</button>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="hCanvas" class="wave-canvas"></canvas>
+          <p class="canvas-hint" id="hHint">Record yourself to see your waveform</p>
+        </div>
+        <p class="error-msg" id="hErrorMsg" hidden></p>
+      </div>
+
+      <!-- Phrase feedback (shown after recording) -->
+      <div class="card feedback-card" id="hedgeFeedback" hidden></div>
+
+    </div><!-- /tab-hedging -->
+
+
+    <!-- ══════════════ TAB: MY PROGRESS ══════════════ -->
+    <div id="tab-progress" class="tab-panel" hidden>
+
+      <!-- Overview -->
+      <div class="card">
+        <div class="progress-head">
+          <div>
+            <h2 class="progress-title">📊 My Weekly Progress</h2>
+            <p class="week-range" id="weekDateRange"></p>
+          </div>
+          <button class="btn btn-nav" id="clearDataBtn" style="font-size:.75rem;padding:.3rem .7rem">Clear data</button>
+        </div>
+        <div class="stats-grid" id="statsGrid"></div>
+      </div>
+
+      <!-- Daily chart -->
+      <div class="card">
+        <h2 class="card-title">Daily Accuracy (last 7 days)</h2>
+        <div class="chart-wrap">
+          <canvas id="weekChart" class="chart-canvas"></canvas>
+        </div>
+      </div>
+
+      <!-- Breakdown -->
+      <div class="card">
+        <h2 class="card-title">Practice Breakdown</h2>
+        <div id="breakdownBody"></div>
+      </div>
+
+      <!-- Needs attention -->
+      <div class="card">
+        <h2 class="card-title">🎯 Needs Attention</h2>
+        <div id="attentionBody"></div>
+      </div>
+
+      <!-- Tips -->
+      <div class="card">
+        <h2 class="card-title">💡 Personalised Tips</h2>
+        <div id="tipsBody"></div>
+      </div>
+
+      <!-- Session history -->
+      <div class="card">
+        <details open>
+          <summary class="defs-summary">Recent Sessions</summary>
+          <div id="sessionList" style="margin-top:.75rem"></div>
+        </details>
+      </div>
+
+    </div><!-- /tab-progress -->
+
+  </main>
+
+  <audio id="nativeAudio" crossorigin="anonymous"></audio>
+  <audio id="userAudio"></audio>
+  <audio id="hAudio"></audio>
+
+  <script src="app.js"></script>
+
+  <!-- Register service worker for offline / PWA support -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        // Use relative path so it works on GitHub Pages subdirectory AND Netlify root
+        navigator.serviceWorker.register('./sw.js').catch(() => {
+          // SW registration fails silently on file:// — that's fine
+        });
+      });
+    }
+  </script>
+</body>
+</html>
